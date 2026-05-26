@@ -118,20 +118,41 @@ install_dependencies() {
 }
 
 download_paqet() {
-    log_info "Downloading paqet ${PAQET_VERSION} for ${OS}_${ARCH}..."
-    
-    BINARY_NAME="paqet_${OS}_${ARCH}"
-    DOWNLOAD_URL="https://github.com/hanselime/paqet/releases/download/${PAQET_VERSION}/${BINARY_NAME}"
-    
+    log_info "Downloading paqet ${PAQET_VERSION} for ${OS}-${ARCH}..."
+
+    ARCHIVE_NAME="paqet-${OS}-${ARCH}-${PAQET_VERSION}.tar.gz"
+    DOWNLOAD_URL="https://github.com/hanselime/paqet/releases/download/${PAQET_VERSION}/${ARCHIVE_NAME}"
+    ARCHIVE_PATH="$(mktemp -t paqet.XXXXXX.tar.gz)"
+
     mkdir -p "$INSTALL_DIR"
-    
-    if ! curl -L -o "${INSTALL_DIR}/paqet" "$DOWNLOAD_URL" 2>/dev/null; then
+
+    if ! curl -fSL -o "$ARCHIVE_PATH" "$DOWNLOAD_URL"; then
         log_error "Failed to download paqet. Please check version and architecture."
         log_error "URL: $DOWNLOAD_URL"
+        rm -f "$ARCHIVE_PATH"
         exit 1
     fi
-    
-    chmod +x "${INSTALL_DIR}/paqet"
+
+    # Extract the binary from the release tarball.
+    # Inside the archive the binary is named with underscores: paqet_linux_amd64
+    local extract_dir
+    extract_dir="$(mktemp -d -t paqet.XXXXXX)"
+    if ! tar -xzf "$ARCHIVE_PATH" -C "$extract_dir"; then
+        log_error "Failed to extract $ARCHIVE_PATH"
+        rm -rf "$ARCHIVE_PATH" "$extract_dir"
+        exit 1
+    fi
+
+    local inner_binary="${extract_dir}/paqet_${OS}_${ARCH}"
+    if [[ ! -f "$inner_binary" ]]; then
+        log_error "Binary not found in archive: $inner_binary"
+        rm -rf "$ARCHIVE_PATH" "$extract_dir"
+        exit 1
+    fi
+
+    install -m 0755 "$inner_binary" "${INSTALL_DIR}/paqet"
+    rm -rf "$ARCHIVE_PATH" "$extract_dir"
+
     log_success "paqet binary downloaded and installed to ${INSTALL_DIR}/paqet"
 }
 
