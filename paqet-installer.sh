@@ -58,6 +58,23 @@ check_root() {
     fi
 }
 
+# When the script is piped through `curl ... | sudo bash`, stdin is the
+# script body itself, so any `read -p` would consume script lines instead
+# of waiting for the user. Re-attach stdin to the controlling terminal if
+# one is available so interactive prompts work.
+attach_tty_stdin() {
+    if [[ ! -t 0 ]]; then
+        if [[ -r /dev/tty ]]; then
+            exec </dev/tty
+        else
+            log_error "No interactive terminal available."
+            log_error "Run the installer directly instead of piping through curl, e.g.:"
+            log_error "  curl -fsSL <url> -o paqet-installer.sh && sudo bash paqet-installer.sh"
+            exit 1
+        fi
+    fi
+}
+
 detect_os() {
     if [[ "$OSTYPE" == "linux-gnu"* ]]; then
         OS="linux"
@@ -432,6 +449,7 @@ print_server_info() {
 main() {
     print_banner
     check_root
+    attach_tty_stdin
     
     # Detect system
     detect_os
